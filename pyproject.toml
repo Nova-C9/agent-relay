@@ -1,0 +1,29 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "agent-relay"
+version = "0.1.0"
+description = "Event-driven local CLI orchestration for AI agents"
+readme = "README.md"
+requires-python = ">=3.11"
+dependencies = [
+    "watchfiles==1.1.1",
+    "jmespath>=1.0,<2",
+    "portalocker>=3.1,<4",
+    "pywin32>=306; sys_platform == 'win32'",
+]
+
+[project.optional-dependencies]
+dev = ["pytest>=8,<10"]
+
+[project.scripts]
+agent-relay = "agent_relay.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-ra"
