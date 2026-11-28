@@ -6,8 +6,10 @@ import sys
 from dataclasses import asdict
 from pathlib import Path
 
+from .adapters import available_adapter_names
 from .bus import wait_tasks
-from .config import ADAPTERS, options_value, resolve_path, timeout_value
+from .config import options_value, resolve_path, timeout_value
+from .doctor import run_doctor
 from .models import SessionConfig
 from .orchestrator import Orchestrator
 from .store import Store
@@ -23,12 +25,15 @@ class JsonParser(argparse.ArgumentParser):
 
 def parser():
     p = JsonParser(prog="agent-relay")
-    p.add_argument("--workspace", default=os.environ.get("agent_relay_WORKSPACE", "."))
+    p.add_argument("--workspace", default=os.environ.get("AGENT_RELAY_WORKSPACE", "."))
     subs = p.add_subparsers(dest="op", required=True)
     subs.add_parser("init")
+    subs.add_parser("doctor")
+    rec = subs.add_parser("recover")
+    rec.add_argument("--dry-run", action="store_true")
     bind = subs.add_parser("bind")
     bind.add_argument("name")
-    bind.add_argument("--adapter", required=True, choices=ADAPTERS)
+    bind.add_argument("--adapter", required=True, choices=available_adapter_names())
     bind.add_argument("--thread-id")
     bind.add_argument("--rollout-path")
     bind.add_argument("--workdir")
@@ -63,8 +68,13 @@ def execute(args):
     if args.op == "init":
         store.init()
         return {"ok": True, "state_dir": str(store.root)}
+    if args.op == "doctor":
+        return run_doctor(args.workspace)
     if not store.sessions.is_file():
         raise ValueError("workspace is not initialized; run agent-relay init")
+    if args.op == "recover":
+        tasks = store.recover(dry_run=args.dry_run)
+        return {"ok": True, "dry_run": args.dry_run, "recovered": [t.summary() for t in tasks]}
     if args.op == "bind":
         options = args.options.copy()
         if args.options_file:

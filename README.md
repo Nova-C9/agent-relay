@@ -136,6 +136,8 @@ agent-relay run --to coder --prompt "只输出 2 加 2 的数字结果，不要�
 | `agent-relay wait --task-id ID1,ID2 --mode all\|any` | 事件驱动阻塞等待一个或多个任务结束，适合 Fan-in 汇总 |
 | `agent-relay status [--task-id ID]` | 查询单个或全部任务状态快照 |
 | `agent-relay cancel --task-id ID` | 取消运行中任务并清理整棵子进程树 |
+| `agent-relay doctor` | 一键环境自检（OS、Python、`watchfiles`、本机 CLI 与绑定角色健康度） |
+| `agent-relay recover [--dry-run]` | 扫描已退出的孤儿 worker 任务，标记为 `abandoned` 并释放会话锁 |
 
 ---
 
@@ -168,7 +170,10 @@ agent-relay run --to reviewer --prompt "核对实现与需求" --context-from $a
 | `codex_exec` | `codex exec --json -` / `exec resume` | 自动保存并续接 `thread_id`，最稳健 |
 | `codex_gui` | `codex queue` + `watchfiles` 监听 `rollout-*.jsonl` | 保留桌面端实时对话记录，入队前记偏移防竞态 |
 | `claude_code` | `claude -p --output-format stream-json --verbose` | 自动保存并续接 `session_id` |
-| `generic_cli` | 自定义 `cmd_template` + `text/json/jsonl` + `JMESPath` | 零代码接入 Gemini CLI、Aider、OpenCode 或自定义脚本 |
+| `gemini_cli` | `gemini -p --output-format stream-json` | 自动保存并续接 `session_id`（`--resume`） |
+| `openai_http` | 标准库直连 `/v1/chat/completions`（零新增依赖） | 直连 Ollama / vLLM / DeepSeek / Qwen / OpenAI，本地维护多轮上下文 |
+| `generic_cli` | 自定义 `cmd_template` + `text/json/jsonl` + `JMESPath` | 零代码接入 Aider、OpenCode 或自定义脚本 |
+| 第三方插件 | Python `entry_points("agent_relay.adapters")` | `pip install` 社区扩展包即插即用 |
 
 更多适配器参数与协议细节见 [`skills/agent-relay/references/protocol.md`](skills/agent-relay/references/protocol.md)。
 

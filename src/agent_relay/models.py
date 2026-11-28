@@ -7,7 +7,7 @@ def now() -> str:
     return datetime.now(timezone.utc).isoformat()
 
 
-TERMINAL = {"completed", "failed", "timeout", "cancelled"}
+TERMINAL = {"completed", "failed", "timeout", "cancelled", "abandoned"}
 
 
 @dataclass
@@ -47,6 +47,7 @@ class Task:
     attempt: int = 0
     status: str = "pending"
     cancel_requested: bool = False
+    worker_pid: int | None = None
     result: TaskResult | None = None
 
     @classmethod
@@ -62,7 +63,7 @@ class Task:
             end = datetime.fromisoformat(self.finished_at or now())
             duration = round((end - datetime.fromisoformat(self.started_at)).total_seconds() * 1000)
         return {
-            "ok": self.status not in {"failed", "timeout", "cancelled"},
+            "ok": self.status not in {"failed", "timeout", "cancelled", "abandoned"},
             "task_id": self.task_id, "correlation_id": self.correlation_id,
             "agent": self.agent, "status": self.status, "duration_ms": duration,
             "attempt": self.attempt, **asdict(self.result or TaskResult("")),

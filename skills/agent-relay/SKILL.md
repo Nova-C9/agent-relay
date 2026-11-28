@@ -50,6 +50,14 @@ Choose the appropriate adapter:
   ```bash
   agent-relay --workspace <PROJECT_DIR> bind claude-review --adapter claude_code
   ```
+- **Gemini CLI (`gemini_cli`)** — runs `gemini -p --output-format stream-json` and persists session ID for `--resume`:
+  ```bash
+  agent-relay --workspace <PROJECT_DIR> bind gemini-arch --adapter gemini_cli
+  ```
+- **OpenAI-Compatible HTTP / Ollama / DeepSeek / Qwen (`openai_http`)** — zero-dependency HTTP adapter with local multi-turn history under `.agent-relay/chats/`:
+  ```bash
+  agent-relay --workspace <PROJECT_DIR> bind local-llm --adapter openai_http --options-file ollama.json
+  ```
 - **Any other CLI (`generic_cli`)** — configured via `cmd_template`, `output_mode` (`text` | `json` | `jsonl`), and `result_jmespath`. See [protocol.md](./references/protocol.md).
 
 > **Windows PowerShell 5.1 tip**: Prefer `--options-file options.json` over inline JSON strings to avoid quote-stripping issues.
@@ -90,9 +98,11 @@ Never paste huge diffs, logs, or full files between agents. Instruct the worker 
 {"final_answer": "Optimized flux kernel: 48.2s -> 4.6s, pytest 18/18 passed.", "artifacts": [".agent-relay/artifacts/bench_report.json"]}
 ```
 
-### 5. Status, Cancellation & Troubleshooting
+### 5. Status, Diagnostics, Recovery & Cancellation
 
+- Environment self-check: `agent-relay --workspace <PROJECT_DIR> doctor`
 - Check task state: `agent-relay --workspace <PROJECT_DIR> status [--task-id <ID>]`
+- Recover orphaned tasks after unexpected worker crash: `agent-relay --workspace <PROJECT_DIR> recover [--dry-run]`
 - Cancel a running task (cleans up the entire OS process tree): `agent-relay --workspace <PROJECT_DIR> cancel --task-id <ID>`
 - Inspect worker stderr logs: `.agent-relay/logs/<task_id>.log`
 

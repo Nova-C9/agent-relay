@@ -5,22 +5,11 @@ import sys
 from contextlib import suppress
 from pathlib import Path
 
-from .adapters.codex_exec import CodexExecAdapter
-from .adapters.codex_gui import CodexGuiAdapter
+from .adapters import adapter_for
 from .adapters.process import group_options
 from .bus import wait_for, wait_tasks
 from .config import timeout_value
 from .models import Task, TaskResult, TERMINAL
-
-
-def adapter_for(name, root):
-    if name == "claude_code":
-        from .adapters.claude_code import ClaudeCodeAdapter
-        return ClaudeCodeAdapter(root)
-    if name == "generic_cli":
-        from .adapters.generic_cli import GenericCliAdapter
-        return GenericCliAdapter(root)
-    return {"codex_exec": CodexExecAdapter, "codex_gui": CodexGuiAdapter}[name](root)
 
 
 class Orchestrator:
@@ -53,12 +42,13 @@ class Orchestrator:
             opts["creationflags"] = subprocess.CREATE_NEW_PROCESS_GROUP | subprocess.DETACHED_PROCESS
         try:
             with (self.store.root / "logs" / (task.task_id + ".log")).open("ab") as log:
-                subprocess.Popen(
+                proc = subprocess.Popen(
                     [sys.executable, "-m", "agent_relay.worker", str(self.store.workspace), task.task_id],
                     stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=log,
                     cwd=session.workdir, close_fds=True, **opts,
                     env={**os.environ, "PYTHONUTF8": "1", "PYTHONIOENCODING": "utf-8"},
                 )
+            self.store.set_worker_pid(task.task_id, proc.pid)
         except Exception as exc:
             self.store.finish(task.task_id, "failed", TaskResult("", error=str(exc)))
             raise

@@ -1,3 +1,4 @@
+import ctypes
 import json
 import os
 import re
@@ -9,6 +10,32 @@ from pathlib import Path
 import portalocker
 
 from .models import Event, SessionConfig, Task, TaskResult, TERMINAL, now
+
+
+def pid_alive(pid: int | None) -> bool:
+    if not pid or pid <= 0:
+        return False
+    if os.name == "nt":
+        PROCESS_QUERY_LIMITED_INFORMATION = 0x1000
+        STILL_ACTIVE = 259
+        k32 = ctypes.windll.kernel32
+        handle = k32.OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, False, int(pid))
+        if not handle:
+            return False
+        try:
+            code = ctypes.c_ulong(0)
+            if not k32.GetExitCodeProcess(handle, ctypes.byref(code)):
+                return False
+            return code.value == STILL_ACTIVE
+        finally:
+            k32.CloseHandle(handle)
+    try:
+        os.kill(int(pid), 0)
+        return True
+    except ProcessLookupError:
+        return False
+    except PermissionError:
+        return True
 
 
 def write_atomic(path: Path, value: str):
@@ -47,7 +74,7 @@ class Store:
     def init(self):
         self.root.mkdir(parents=True, exist_ok=True)
         with self.locked():
-            for name in ("tasks", "prompts", "artifacts", "logs"):
+            for name in ("tasks", "prompts", "artifacts", "logs", "chats"):
                 (self.root / name).mkdir(exist_ok=True)
             if not self.sessions.exists():
                 write_atomic(self.sessions, encode({"agents": {}}))
@@ -114,16 +141,43 @@ class Store:
             self._save(task, "task.created")
             return session
 
+    def set_worker_pid(self, task_id, pid: int):
+        with self.locked():
+            task = self._read(task_id)
+            if task.status not in TERMINAL:
+                task.worker_pid = int(pid)
+                write_atomic(self._path(task.task_id), encode(asdict(task)))
+            return task
+
     def start_attempt(self, task_id):
         with self.locked():
             task = self._read(task_id)
             if task.cancel_requested or task.status in TERMINAL:
                 return None
             task.started_at = task.started_at or now()
+            task.worker_pid = os.getpid()
             task.attempt += 1
             task.status = "running"
             self._save(task, "task.started")
             return task
+
+    def recover(self, dry_run: bool = False):
+        with self.locked():
+            recovered = []
+            for task in self._all():
+                if task.status in TERMINAL:
+                    continue
+                if task.worker_pid is not None and pid_alive(task.worker_pid):
+                    continue
+                if task.worker_pid is None and task.status == "pending":
+                    continue
+                if not dry_run:
+                    task.status = "abandoned"
+                    task.finished_at = now()
+                    task.result = TaskResult("", error="worker exited unexpectedly")
+                    self._save(task, "task.abandoned")
+                recovered.append(task)
+            return recovered
 
     def audit(self, task, kind, **data):
         with self.locked():
