@@ -2,6 +2,14 @@
 
 All notable changes to `agent-relay` will be documented in this file.
 
+## [0.2.2] - 2026-11-29
+
+### Added
+- **Zero-friction Codex session discovery (`agent-relay discover`)**: automatically scans local `rollout-*.jsonl` metadata by workspace `cwd` and returns matching Codex threads with message previews—no need to manually ask for Thread IDs.
+- **Automatic `codex_gui` binding (`--auto-discover`, `--auto-create`, `--launch-app`)**:
+  - `--auto-discover` attaches directly to the project's existing Codex session (returning candidate previews when multiple threads exist).
+  - `--auto-create` bootstraps a brand-new real Codex session on the first turn via `codex exec`, persists its `thread_id` and `rollout_path`, and switches seamlessly to `codex queue` on follow-up turns (optionally launching Codex Desktop via `--launch-app`).
+
 ## [0.2.1] - 2026-11-29
 
 ### Fixed

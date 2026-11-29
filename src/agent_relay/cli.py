@@ -7,6 +7,7 @@ from dataclasses import asdict
 from pathlib import Path
 
 from .adapters import available_adapter_names
+from .adapters.codex_gui import discover_codex_sessions
 from .bus import wait_tasks
 from .config import options_value, resolve_path, timeout_value
 from .doctor import run_doctor
@@ -29,6 +30,10 @@ def parser():
     subs = p.add_subparsers(dest="op", required=True)
     subs.add_parser("init")
     subs.add_parser("doctor")
+    disc = subs.add_parser("discover")
+    disc.add_argument("--workdir")
+    disc.add_argument("--sessions-dir")
+    disc.add_argument("--limit", type=int, default=10)
     rec = subs.add_parser("recover")
     rec.add_argument("--dry-run", action="store_true")
     bind = subs.add_parser("bind")
@@ -37,6 +42,9 @@ def parser():
     bind.add_argument("--thread-id")
     bind.add_argument("--rollout-path")
     bind.add_argument("--workdir")
+    bind.add_argument("--auto-discover", action="store_true")
+    bind.add_argument("--auto-create", action="store_true")
+    bind.add_argument("--launch-app", action="store_true")
     bind.add_argument("--options", type=options_value, default={})
     bind.add_argument("--options-file", type=Path)
     for cmd in ("run", "dispatch"):
@@ -70,6 +78,10 @@ def execute(args):
         return {"ok": True, "state_dir": str(store.root)}
     if args.op == "doctor":
         return run_doctor(args.workspace)
+    if args.op == "discover":
+        target = resolve_path(args.workdir or ".", store.workspace)
+        sessions = discover_codex_sessions(workdir=target, sessions_dir=args.sessions_dir, limit=args.limit)
+        return {"ok": True, "workdir": str(target), "sessions": sessions}
     if not store.sessions.is_file():
         raise ValueError("workspace is not initialized; run agent-relay init")
     if args.op == "recover":
@@ -83,11 +95,30 @@ def execute(args):
         if not workdir.is_dir():
             raise ValueError(f"workdir does not exist: {workdir}")
         rollout = str(resolve_path(args.rollout_path, workdir)) if args.rollout_path else None
-        if args.adapter == "codex_gui" and not args.thread_id:
-            raise ValueError("codex_gui requires --thread-id")
-        session = SessionConfig(args.adapter, str(workdir), args.thread_id, rollout, options)
+        thread_id = args.thread_id
+        discovered_candidates = None
+        if args.adapter == "codex_gui":
+            if args.launch_app:
+                options["launch_app"] = True
+            if args.auto_create:
+                options["auto_create"] = True
+            if not thread_id and (args.auto_discover or options.get("auto_discover")):
+                matches = discover_codex_sessions(workdir=workdir, sessions_dir=options.get("sessions_dir"), limit=5)
+                if matches:
+                    thread_id = matches[0]["thread_id"]
+                    rollout = rollout or matches[0]["rollout_path"]
+                    discovered_candidates = matches
+                elif not options.get("auto_create"):
+                    raise ValueError("no existing Codex session found for this workdir; pass --auto-create to start a new one")
+            if not thread_id and not options.get("auto_create"):
+                raise ValueError("codex_gui requires --thread-id (or pass --auto-discover / --auto-create)")
+        session = SessionConfig(args.adapter, str(workdir), thread_id, rollout, options)
         store.bind(args.name, session)
-        return {"ok": True, "agent": args.name, "session": asdict(session)}
+        resp = {"ok": True, "agent": args.name, "session": asdict(session)}
+        if discovered_candidates is not None:
+            resp["discovered"] = True
+            resp["candidates"] = discovered_candidates
+        return resp
     if args.op in {"run", "dispatch"}:
         prompt = args.prompt if args.prompt_file is None else args.prompt_file.read_text(encoding="utf-8-sig")
         params = (args.to, prompt, args.timeout, args.retries, args.file, ids(args.context_from))

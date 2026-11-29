@@ -1,11 +1,95 @@
 import json
 import os
+import subprocess
 from contextlib import aclosing
+from datetime import datetime, timezone
 from pathlib import Path
 
 from .base import BaseAdapter, command, message
-from .process import run_process
+from .codex_exec import CodexExecAdapter
+from .process import group_options, run_process
 from ..watcher import FileTailWatcher
+
+
+def sessions_root(options=None) -> Path:
+    opts = options or {}
+    if opts.get("sessions_dir"):
+        return Path(opts["sessions_dir"]).expanduser()
+    home = Path(os.environ.get("CODEX_HOME", Path.home() / ".codex"))
+    return home / "sessions"
+
+
+def _norm(path_str: str) -> str:
+    return os.path.normcase(str(Path(path_str).expanduser().resolve()))
+
+
+def _extract_preview(path: Path) -> str:
+    try:
+        with path.open("rb") as stream:
+            stream.readline()  # skip session_meta
+            for _ in range(40):
+                raw = stream.readline()
+                if not raw:
+                    break
+                try:
+                    ev = json.loads(raw.decode("utf-8", "replace"))
+                except ValueError:
+                    continue
+                outer, p = ev.get("type"), ev.get("payload", {})
+                if outer == "event_msg" and p.get("type") == "user_message":
+                    txt = str(p.get("message", "")).strip()
+                    if txt:
+                        return txt[:80]
+                if outer == "response_item" and p.get("type") == "message" and p.get("role") == "user":
+                    txt = content(p).strip()
+                    if txt:
+                        return txt[:80]
+    except OSError:
+        pass
+    return ""
+
+
+def discover_codex_sessions(workdir=None, sessions_dir=None, limit: int = 10) -> list[dict]:
+    directory = Path(sessions_dir).expanduser() if sessions_dir else sessions_root()
+    if not directory.is_dir():
+        return []
+    target = _norm(str(workdir)) if workdir else None
+    candidates = []
+    files = sorted(directory.rglob("rollout-*.jsonl"), key=lambda p: p.stat().st_mtime, reverse=True)
+    for path in files:
+        try:
+            with path.open("rb") as stream:
+                meta = json.loads(stream.readline().decode("utf-8", "replace"))
+            if meta.get("type") != "session_meta":
+                continue
+            payload = meta.get("payload") or {}
+            tid = payload.get("id")
+            if not isinstance(tid, str) or not tid:
+                continue
+            cwd = payload.get("cwd")
+            roots = payload.get("runtime_workspace_roots") or []
+            if target:
+                matched = False
+                if isinstance(cwd, str) and cwd and _norm(cwd) == target:
+                    matched = True
+                elif any(isinstance(r, str) and r and _norm(r) == target for r in roots):
+                    matched = True
+                if not matched:
+                    continue
+            mtime = datetime.fromtimestamp(path.stat().st_mtime, tz=timezone.utc).isoformat()
+            candidates.append({
+                "thread_id": tid,
+                "rollout_path": str(path.resolve()),
+                "cwd": cwd,
+                "source": payload.get("source"),
+                "modified_at": mtime,
+                "preview": _extract_preview(path),
+            })
+            if len(candidates) >= limit:
+                break
+        except (OSError, ValueError, AttributeError):
+            continue
+    return candidates
 
 
 def locate(session):
@@ -13,8 +97,7 @@ def locate(session):
         raise ValueError("codex_gui requires a thread ID")
     if session.rollout_path and Path(session.rollout_path).is_file():
         return Path(session.rollout_path)
-    home = Path(os.environ.get("CODEX_HOME", Path.home() / ".codex"))
-    directory = Path(session.options.get("sessions_dir", home / "sessions"))
+    directory = sessions_root(session.options)
     for path in directory.rglob("rollout-*.jsonl"):
         try:
             with path.open("rb") as stream:
@@ -35,6 +118,8 @@ class CodexGuiAdapter(BaseAdapter):
     binary = "codex"
 
     async def health_check(self, session):
+        if not session.thread_id and session.options.get("auto_create"):
+            return await super().health_check(session)
         try:
             locate(session)
         except (OSError, ValueError):
@@ -42,6 +127,24 @@ class CodexGuiAdapter(BaseAdapter):
         return await super().health_check(session)
 
     async def _run_task(self, task, session, on_event):
+        if not session.thread_id:
+            if not session.options.get("auto_create"):
+                raise ValueError("codex_gui requires a thread ID")
+            result = await CodexExecAdapter(self.root)._run_task(task, session, on_event)
+            try:
+                locate(session)
+            except (OSError, ValueError):
+                pass
+            if session.options.get("launch_app"):
+                try:
+                    subprocess.Popen(
+                        command(session, self.binary) + ["app", session.workdir],
+                        stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                        **group_options(),
+                    )
+                except OSError:
+                    pass
+            return result
         path = locate(session)
         tail = FileTailWatcher(path, path.stat().st_size)
         marker = f"[agent-relay {task.correlation_id}]"

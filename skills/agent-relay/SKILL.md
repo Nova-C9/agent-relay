@@ -42,10 +42,16 @@ Choose the appropriate adapter:
   ```bash
   agent-relay --workspace <PROJECT_DIR> bind codex-main --adapter codex_exec --options-file options.json
   ```
-- **Codex Desktop GUI (`codex_gui`, live window sync)** — queues prompts into an existing open Codex GUI thread via `codex queue` and watches `rollout-*.jsonl` using native OS file notifications (`watchfiles`):
-  ```bash
-  agent-relay --workspace <PROJECT_DIR> bind codex-gui --adapter codex_gui --thread-id <THREAD_ID>
-  ```
+- **Codex Desktop GUI (`codex_gui`, zero-friction auto-discover & auto-create)** — **do NOT ask the user for a Thread ID upfront**. First run `agent-relay --workspace <PROJECT_DIR> discover`:
+  - If an existing Codex session matches the project (`1` match, or clear latest match), bind automatically with `--auto-discover` (only ask the user to choose if multiple unrelated active threads exist and intent is ambiguous):
+    ```bash
+    agent-relay --workspace <PROJECT_DIR> bind codex-gui --adapter codex_gui --auto-discover
+    ```
+  - If no session exists yet (or the user wants a brand-new session visible in Codex Desktop), bind with `--auto-create` (add `--launch-app` to also open Codex Desktop):
+    ```bash
+    agent-relay --workspace <PROJECT_DIR> bind codex-gui --adapter codex_gui --auto-create --launch-app
+    ```
+  - You can also combine both (`--auto-discover --auto-create`) to automatically attach to an existing project session or create a new one if none exists.
 - **Claude Code (`claude_code`)** — runs `claude -p --output-format stream-json --verbose` and persists session ID for `--resume`:
   ```bash
   agent-relay --workspace <PROJECT_DIR> bind claude-review --adapter claude_code

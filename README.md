@@ -88,13 +88,13 @@ When running multiple unrelated tasks in the same workspace, give each task its 
   Read `.agents/skills/agent-relay/SKILL.md`. Bind role `codex-worker` with `codex_exec`, then run the following task asynchronously via `agent-relay run --to codex-worker` and wait for automatic wake-up:
   - <your task>
   ```
-- **Mode B — Live Codex Desktop Window (`codex_gui`, watch in real time)**:
-  1. Ask your open Codex Desktop window: `Report the current session Thread ID`.
-  2. Send to Antigravity:
+- **Mode B — Live Codex Desktop Window (`codex_gui`, zero-friction auto-discover & auto-create)**:
+  No need to manually ask for a Thread ID! Send directly to Antigravity:
   ```markdown
-  Read `.agents/skills/agent-relay/SKILL.md`. Bind role `codex-gui` with `codex_gui` (`--thread-id <THREAD_ID>`), then dispatch the following task asynchronously via `agent-relay run --to codex-gui`:
+  Read `.agents/skills/agent-relay/SKILL.md`. Bind role `codex-gui` with `codex_gui` (`--auto-discover --auto-create --launch-app`), then dispatch the following task asynchronously via `agent-relay run --to codex-gui`:
   - <your task>
   ```
+  *(Automatically attaches to an existing Codex session for the workspace, or bootstraps a brand-new one if none exists; only asks you to pick if multiple ambiguous active threads exist.)*
 
 ### 4. First CLI Smoke Test
 
@@ -128,6 +128,7 @@ Every command operates on the current directory by default (override via `--work
 | `agent-relay status [--task-id ID]` | Inspect one task or list all tasks |
 | `agent-relay cancel --task-id ID` | Cancel a running task and terminate its entire OS process tree |
 | `agent-relay doctor` | One-command JSON diagnostics (OS, Python, `watchfiles`, CLIs, bound agent health) |
+| `agent-relay discover [--workdir PATH]` | Auto-discover existing local Codex sessions for a workspace (with previews) |
 | `agent-relay recover [--dry-run]` | Detect dead worker PIDs, mark orphaned tasks `abandoned`, and release session locks |
 
 ---

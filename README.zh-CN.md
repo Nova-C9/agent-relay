@@ -86,13 +86,13 @@ skills/agent-relay/
   请先阅读 `.agents/skills/agent-relay/SKILL.md`，用 `agent-relay` 新建绑定 `codex_exec` 角色（例如 `codex-worker`），然后通过 `agent-relay run --to codex-worker` 后台异步派发以下任务并等待自动唤醒回传：
   - <你的具体任务>
   ```
-- **方式 B：联动已打开的 Codex 桌面窗口（实时看过程）**
-  1. 先在该 Codex 桌面窗口询问：`报告当前会话的 Thread ID`。
-  2. 在 Antigravity 对话中发送：
+- **方式 B：联动 Codex 桌面窗口（零感自动发现 / 自动新建，无需手动问 Thread ID）**
+  直接对 Antigravity 说：
   ```markdown
-  请先阅读 `.agents/skills/agent-relay/SKILL.md`，用 `agent-relay` 将角色 `codex-gui-1` 绑定到 `codex_gui`（Thread ID：`<贴上ID>`），然后通过 `agent-relay run --to codex-gui-1` 后台异步派发以下任务并等待自动唤醒回传：
+  请先阅读 `.agents/skills/agent-relay/SKILL.md`，用 `agent-relay` 将角色 `codex-gui` 绑定到 `codex_gui`（开启 `--auto-discover --auto-create --launch-app`），然后通过 `agent-relay run --to codex-gui` 后台异步派发以下任务并等待自动唤醒回传：
   - <你的具体任务>
   ```
+  *(自动匹配当前项目已有 Codex 会话；若无会话则自动新建并可拉起桌面端；仅在存在多个歧义会话时才询问确认。)*
 
 ### 3. 第一次双向协同测试
 
