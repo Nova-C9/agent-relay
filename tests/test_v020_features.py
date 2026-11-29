@@ -151,3 +151,14 @@ def test_recover_orphan_tasks(tmp_path):
     fresh = Task("worker", "next task", 60)
     store.create(fresh)
     assert store.list([fresh.task_id])[0].status == "pending"
+
+
+def test_windows_no_console_popup_flags():
+    import inspect
+    from agent_relay import doctor, orchestrator
+
+    orch_src = inspect.getsource(orchestrator.Orchestrator.dispatch)
+    doc_src = inspect.getsource(doctor._subproc_kwargs)
+    assert "CREATE_NO_WINDOW" in orch_src
+    assert "DETACHED_PROCESS" not in orch_src
+    assert "CREATE_NO_WINDOW" in doc_src

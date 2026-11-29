@@ -1,6 +1,7 @@
 """Environment and workspace diagnostics for `agent-relay doctor`."""
 import asyncio
 import importlib.metadata
+import os
 import platform
 import shutil
 import subprocess
@@ -8,6 +9,12 @@ import sys
 
 from .adapters import adapter_for, discover_adapters
 from .store import Store
+
+
+def _subproc_kwargs() -> dict:
+    if os.name == "nt":
+        return {"creationflags": subprocess.CREATE_NO_WINDOW}
+    return {}
 
 
 def _probe_cli(name: str) -> dict:
@@ -24,6 +31,7 @@ def _probe_cli(name: str) -> dict:
             encoding="utf-8",
             errors="replace",
             timeout=5,
+            **_subproc_kwargs(),
         )
         first = (proc.stdout or "").strip().splitlines()
         if first:
@@ -42,6 +50,7 @@ def _probe_cli(name: str) -> dict:
                 encoding="utf-8",
                 errors="replace",
                 timeout=5,
+                **_subproc_kwargs(),
             )
             supports_queue = proc.returncode == 0
         except Exception:

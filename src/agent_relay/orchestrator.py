@@ -39,7 +39,11 @@ class Orchestrator:
         session = self.store.create(task)
         opts = group_options()
         if os.name == "nt":
-            opts["creationflags"] = subprocess.CREATE_NEW_PROCESS_GROUP | subprocess.DETACHED_PROCESS
+            si = subprocess.STARTUPINFO()
+            si.dwFlags |= subprocess.STARTF_USESHOWWINDOW
+            si.wShowWindow = subprocess.SW_HIDE
+            opts["startupinfo"] = si
+            opts["creationflags"] = subprocess.CREATE_NEW_PROCESS_GROUP | subprocess.CREATE_NO_WINDOW
         try:
             with (self.store.root / "logs" / (task.task_id + ".log")).open("ab") as log:
                 proc = subprocess.Popen(

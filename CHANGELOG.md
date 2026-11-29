@@ -2,6 +2,14 @@
 
 All notable changes to `agent-relay` will be documented in this file.
 
+## [0.2.1] - 2026-11-29
+
+### Fixed
+- **Eliminated Windows console window popups**: switched detached worker and `doctor` CLI probes to `CREATE_NO_WINDOW` + `SW_HIDE` so background tasks never flash a black `python.exe` console window on Windows.
+
+### Docs
+- Translated `README.md` to English and preserved the Chinese documentation in `README.zh-CN.md`.
+
 ## [0.2.0] - 2026-11-28
 
 ### Added
