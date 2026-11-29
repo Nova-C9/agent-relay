@@ -18,13 +18,27 @@ class DirectoryEvents:
     def __init__(self, directory):
         self._native = RustNotify([str(directory)], False, False, 0, False, False)
 
-    async def next(self, names):
+    async def next(self, names, max_wait=None):
         wanted = {os.path.normcase(str(n)) for n in names}
         stop = threading.Event()
+        loop = asyncio.get_running_loop()
+        limit = None if max_wait is None else loop.time() + max_wait
         while True:
-            reader = asyncio.create_task(asyncio.to_thread(self._native.watch, 35, 10, 0, stop))
+            if limit is not None and loop.time() >= limit:
+                return
+            wait_ms = 35
+            reader = asyncio.create_task(asyncio.to_thread(self._native.watch, wait_ms, 10, 0, stop))
             try:
-                changes = await asyncio.shield(reader)
+                if limit is not None:
+                    rem = max(0.01, limit - loop.time())
+                    try:
+                        changes = await asyncio.wait_for(asyncio.shield(reader), timeout=rem)
+                    except TimeoutError:
+                        stop.set()
+                        await reader
+                        return
+                else:
+                    changes = await asyncio.shield(reader)
             except asyncio.CancelledError:
                 stop.set()
                 await reader
@@ -100,4 +114,6 @@ class FileTailWatcher:
                         raise TimeoutError
                     yield value
                 async with asyncio.timeout_at(deadline):
-                    await events.next({self.path.name})
+                    # On Windows NTFS, multi-GB open handles can defer directory metadata updates;
+                    # a 2s safety check guarantees prompt wake-up while keeping instant OS events.
+                    await events.next({self.path.name}, max_wait=2.0 if os.name == "nt" else None)

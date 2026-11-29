@@ -2,6 +2,12 @@
 
 All notable changes to `agent-relay` will be documented in this file.
 
+## [0.2.3] - 2026-11-29
+
+### Fixed
+- **Windows multi-GB rollout reliability**: added a 2-second NTFS safety re-check in `FileTailWatcher.events()` (alongside instant native `ReadDirectoryChangesW` events) so multi-gigabyte open rollout files never miss buffered writes.
+- **Dead-worker protection in `wait` / `run`**: `wait_tasks()` now auto-recovers orphaned tasks whose worker PID exited unexpectedly instead of hanging indefinitely.
+
 ## [0.2.2] - 2026-11-29
 
 ### Added
