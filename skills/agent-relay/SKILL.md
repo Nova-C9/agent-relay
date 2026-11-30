@@ -104,7 +104,22 @@ Never paste huge diffs, logs, or full files between agents. Instruct the worker 
 {"final_answer": "Optimized flux kernel: 48.2s -> 4.6s, pytest 18/18 passed.", "artifacts": [".agent-relay/artifacts/bench_report.json"]}
 ```
 
-### 5. Status, Diagnostics, Recovery & Cancellation
+### 5. Cloud Agent Mailbox Bridge (Optional — e.g., OpenAI Dot / Remote Agents)
+
+When collaborating with a cloud-hosted persistent agent (such as OpenAI Dot with local device access) that has no local CLI queue, use a **one-way append-only Markdown mailbox** in a shared directory (e.g., `<BRIDGE_DIR>/PROTOCOL.md`, `to_dot.md`, `from_dot.md`, `artifacts/`):
+
+- Local host agent (Antigravity / Codex) **only appends** timestamped summaries + artifact paths to `to_dot.md` (never overwrites `from_dot.md`).
+- Cloud agent **only appends** tasks/reports/replies (`reply_to: <msg_id>`) to `from_dot.md`.
+- Large files, logs, and images go into `<BRIDGE_DIR>/artifacts/` and are referenced by path.
+
+### 6. Direction & Anti-Loop Governance (Manual Reverse Delegation)
+
+To prevent uncontrolled agent-to-agent ping-pong loops and keep the user in control:
+
+- **Default forward flow (Automated)**: The host agent (e.g., Antigravity / Gemini) plans, dispatches implementation/testing tasks to worker agents (e.g., Codex / Claude Code), and reviews returned artifacts.
+- **Reverse flow (Manual / User-Initiated ONLY)**: Worker agents (or cloud agents via mailbox) should **not** automatically trigger or command the host/reviewer agent on their own. When reverse consultation or handback is needed, the worker writes a concise request or artifact and waits for the **user to manually trigger** the review or follow-up.
+
+### 7. Status, Diagnostics, Recovery & Cancellation
 
 - Environment self-check: `agent-relay --workspace <PROJECT_DIR> doctor`
 - Check task state: `agent-relay --workspace <PROJECT_DIR> status [--task-id <ID>]`
